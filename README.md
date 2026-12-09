@@ -40,8 +40,8 @@ Podczas eksportu danych obowiązują następujące reguły:
 
 - wartości sentinelowe stanu wody `9999` są traktowane jako brak danych,
 - temperatury wody powyżej `50°C` są traktowane jako brak danych,
-- listopad i grudzień należą do poprzedniego roku hydrologicznego,
-- agregat roczny dla konkretnej serii min/avg/max jest `null`, jeśli brakuje choć jednego z 12 miesięcy hydrologicznych.
+- rok hydrologiczny źródła jest przeliczany na kalendarzowy: listopad i grudzień trafiają do roku źródłowego minus 1,
+- agregat roczny dla konkretnej serii min/avg/max jest `null`, jeśli brakuje choć jednego z 12 miesięcy kalendarzowych.
 
 Opis zwartego formatu JSON znajduje się w [client/public/data/README.md](client/public/data/README.md).
 
@@ -134,11 +134,32 @@ Repozytorium zawiera przykładowe pliki w katalogu `example_data`, między innym
 
 Można ich użyć do szybkiego sprawdzenia działania wykresów i interfejsu.
 
+Import oryginalnego CSV IMGW (kodowanie Windows-1250), po rozpakowaniu archiwum:
+
+```bash
+# Walidacja bez zapisu do bazy:
+npm run import:imgw-monthly -- /sciezka/mies_2025.csv 2025
+# Import do bazy z .env:
+npm run import:imgw-monthly -- /sciezka/mies_2025.csv 2025 --apply
+```
+
+Importer zachowuje rok hydrologiczny i oba numery miesiąca w bazie. Zapisuje przepływ jako `DECIMAL(12,3)` (poszerzając istniejącą kolumnę całkowitą), normalizuje braki danych i wstawia nowe rekordy w transakcji. Ponowny import pomija identyczne rekordy; konflikt przerywa operację. Przed zapisem tworzy w katalogu tymczasowym kopię istniejącego importowanego rocznika, definicję tabeli i sumę SHA-256 źródła.
+
+W archiwum 2025 trzy puste rekordy Śremu mają miesiąc kalendarzowy 08, lecz hydrologiczny 09. Importer zachowuje sierpień i brak pomiarów, koryguje numer hydrologiczny na 10 oraz raportuje korektę. Niezgodne miesiące przy rzeczywistych pomiarach przerywają import.
+
 Po zaimportowaniu danych do MySQL wygeneruj pliki statyczne dla frontendu:
 
 ```bash
 npm run export:static-data
 ```
+
+Po eksporcie odśwież oznaczenia dostępności w istniejącym katalogu stacji:
+
+```bash
+node scripts/sync-stations-json.js
+```
+
+Rocznik hydrologiczny 2025 uzupełnia listopad–grudzień 2024 i styczeń–październik 2025. Pełny agregat kalendarzowy 2025 wymaga również listopada–grudnia z rocznika hydrologicznego 2026.
 
 Polecenie zapisuje pliki w `client/public/data`. Dzięki temu można zaktualizować dane w aplikacji bez uruchamiania backendu w produkcji.
 

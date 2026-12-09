@@ -9,9 +9,10 @@
     "dev:all": "concurrently -n server,client -c yellow,cyan \"npm run dev\" \"npm run dev:client\"",
     "start": "node server.js",
     "export:static-data": "node scripts/export-static-data.js",
+    "import:imgw-monthly": "node scripts/import-imgw-monthly.js",
     "export:station-details": "node scripts/export-station-details.js",
     "export:map-data": "node scripts/export-map-data.js",
-    "test:static-data": "node --test scripts/static-data-aggregation.test.js scripts/export-map-data.test.js",
+    "test:static-data": "node --test scripts/static-data-aggregation.test.js scripts/export-map-data.test.js scripts/imgw-monthly-csv.test.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [

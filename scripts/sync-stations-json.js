@@ -1,87 +1,34 @@
-require("dotenv").config({ quiet: true });
+const fs = require("node:fs/promises");
+const path = require("node:path");
 
-const fs = require("fs/promises");
-const path = require("path");
-const { execFileSync } = require("child_process");
-
-const db = require("../app/models");
-const { getStationMetadata, FRESH_DATA_YEAR } = require("../app/services/stationMetadata.service");
-
-const stationsJsonPath = path.resolve(__dirname, "../client/app/assets/data/stations.json");
-
-const readJsonFile = async (filePath) => {
-  try {
-    const raw = await fs.readFile(filePath, "utf8");
-    return JSON.parse(raw);
-  } catch {
-    return null;
+// Refresh availability from the calendar-month files used by the charts.
+// Keep the existing frontend catalog and station labels.
+async function run() {
+  const stationsFile = path.resolve(__dirname, "../client/app/assets/data/stations.json");
+  const monthlyDirectory = path.resolve(__dirname, "../client/public/data/monthly");
+  const payload = JSON.parse(await fs.readFile(stationsFile, "utf8"));
+  const data = new Map();
+  let latestYear = 0;
+  for (const station of payload.stations) {
+    const { d } = JSON.parse(await fs.readFile(path.join(monthlyDirectory, `${station.id}.json`), "utf8"));
+    data.set(station.id, d);
+    for (const row of d) latestYear = Math.max(latestYear, row[0]);
   }
-};
-
-const readGitHeadStations = () => {
-  try {
-    const raw = execFileSync("git", ["show", `HEAD:${path.relative(process.cwd(), stationsJsonPath)}`], {
-      cwd: path.resolve(__dirname, ".."),
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    });
-    return JSON.parse(raw);
-  } catch {
-    return null;
+  const freshYear = process.argv[2] ? Number(process.argv[2]) : latestYear;
+  if (!Number.isInteger(freshYear) || freshYear < 1951 || freshYear > latestYear) {
+    throw new Error("Invalid availability year");
   }
-};
-
-const buildStationLabelMap = (payload) => {
-  if (!payload || !Array.isArray(payload.stations)) {
-    return new Map();
+  const hasValue = (row, start) => row.slice(start, start + 3).some((value) => value != null);
+  for (const station of payload.stations) {
+    const monthly = data.get(station.id);
+    const fresh = monthly.filter((row) => row[0] === freshYear);
+    station.hasTemperatureData = monthly.some((row) => hasValue(row, 8));
+    station.hasFreshTemperatureData = fresh.some((row) => hasValue(row, 8));
+    station.hasFreshLevelData = fresh.some((row) => hasValue(row, 2));
   }
+  payload.freshYear = freshYear;
+  await fs.writeFile(stationsFile, `${JSON.stringify(payload, null, 2)}\n`);
+  console.log(`Updated availability for ${payload.stations.length} catalog stations; freshYear=${freshYear}`);
+}
 
-  return new Map(
-    payload.stations
-      .filter((station) => typeof station?.id === "number")
-      .map((station) => [
-        station.id,
-        {
-          name: station.name,
-          waterName: station.waterName,
-        },
-      ])
-  );
-};
-
-const run = async () => {
-  const argYear = process.argv[2] ? Number.parseInt(process.argv[2], 10) : undefined;
-  const freshYear = Number.isInteger(argYear) ? argYear : FRESH_DATA_YEAR;
-
-  try {
-    const currentPayload = await readJsonFile(stationsJsonPath);
-    const gitHeadPayload = readGitHeadStations();
-    const currentLabels = buildStationLabelMap(currentPayload);
-    const gitHeadLabels = buildStationLabelMap(gitHeadPayload);
-    const stations = await getStationMetadata(freshYear);
-    const payload = {
-      freshYear,
-      stations: stations.map((station) => ({
-        id: station.id,
-        name: gitHeadLabels.get(station.id)?.name || currentLabels.get(station.id)?.name || station.name,
-        waterName:
-          gitHeadLabels.get(station.id)?.waterName ||
-          currentLabels.get(station.id)?.waterName ||
-          station.waterName,
-        hasTemperatureData: station.hasTemperatureData,
-        hasFreshTemperatureData: station.hasFreshTemperatureData,
-        hasFreshLevelData: station.hasFreshLevelData,
-      })),
-    };
-
-    await fs.writeFile(stationsJsonPath, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
-    process.stdout.write(`Updated ${stationsJsonPath} for freshYear=${freshYear}\n`);
-  } catch (error) {
-    process.stderr.write(`${error.message}\n`);
-    process.exitCode = 1;
-  } finally {
-    await db.sequelize.close();
-  }
-};
-
-run();
+run().catch((error) => { console.error(error.stack || error.message); process.exitCode = 1; });

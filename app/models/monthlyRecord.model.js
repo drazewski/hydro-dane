@@ -17,7 +17,7 @@ module.exports = (sequelize, Sequelize) => {
         type: Sequelize.FLOAT
       },
       flow: {
-        type: Sequelize.INTEGER
+        type: Sequelize.DECIMAL(12, 3)
       },
       temperature: {
         type: Sequelize.FLOAT
@@ -33,5 +33,3 @@ module.exports = (sequelize, Sequelize) => {
     })
     return Record;
   };
-
-  

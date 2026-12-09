@@ -64,18 +64,18 @@ DB_PASSWORD=...
 
 ## Critical Data Conventions
 
-### Hydrological Year
+### Calendar Presentation and Hydrological Source Years
 
-This project uses a hydrological year, not a plain calendar year.
-
-- A hydrological year labeled `Y` contains:
-  - November and December from calendar year `Y + 1`, stored in the app logic as belonging to corrected year `Y`
-  - January through October of calendar year `Y`
-- In practice, the backend assigns months `11` and `12` to the previous year for aggregation and filtering.
-- This is intentional and correct for this project. Do not report this behavior as a bug.
+- IMGW CSV `year` and database `year` store the source hydrological year.
+- Hydrological year `Y` covers November–December of calendar year `Y - 1` and January–October of calendar year `Y`.
+- Charts present **calendar years**. Convert source XI–XII to `year - 1`; other months keep the source year.
+- Group yearly chart statistics by this converted calendar year (January–December), using two source hydrological years.
+- Do not group yearly chart statistics by the unmodified CSV year.
+- Monthly dates use the same conversion. Weight annual means by days in the calendar month.
 
 Relevant implementation:
 
+- `scripts/export-static-data.js`
 - `app/controllers/monthlyRecords.controller.js`
 - `app/controllers/yearlyRecords.controller.js`
 
@@ -86,10 +86,10 @@ Relevant implementation:
 - Large gaps in yearly temperature series are not automatically an application bug.
 - Before flagging suspicious charts, first verify whether the source records for that station and hydrological year actually exist in the database.
 
-### Yearly Aggregates Require Full Hydrological Years
+### Yearly Aggregates Require Full Calendar Years
 
-- Yearly aggregates shown on yearly charts must be calculated only from complete hydrological years.
-- A complete hydrological year means 12 distinct hydrological months for the given series.
+- Yearly aggregates shown on yearly charts must be calculated only from complete calendar years.
+- A complete calendar year means 12 distinct calendar months for the given series.
 - If a yearly series is missing even 1 month, the yearly aggregate must be returned as `null`.
 - This rule applies equally to years at the beginning, in the middle, and at the end of the time series.
 - Apply this rule to all yearly chart series: level, flow, and temperature, for min/avg/max separately.
@@ -108,7 +108,7 @@ All endpoints use the `/api` prefix.
 - Yearly records: `/api/records/yearly/:stationId`
 - Temperature availability helper: `/api/records/yearly/withTemperature`
 
-When filtering by year ranges, remember that the year is hydrological, not calendar.
+When filtering by year ranges, remember that the public year is calendar; the raw database year is hydrological.
 
 ## Frontend Environment
 
@@ -135,6 +135,6 @@ The frontend expects `NEXT_PUBLIC_VITE_BASE_URL` pointing to the backend API.
 
 When a chart looks suspicious for a specific station/year:
 
-1. Check whether the station actually has source records for that hydrological year.
+1. Check whether the station actually has source records for that calendar year, including records from both source hydrological years.
 2. Check whether missing values are expected gaps in IMGW data.
 3. Only then inspect aggregation or frontend rendering logic.

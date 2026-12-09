@@ -7,8 +7,8 @@
  *   monthly/<stationId>.json: { "v": 1, "d": [[year, month, minL, avgL, maxL, minF, avgF, maxF, minT, avgT, maxT]] }
  *   yearly/<stationId>.json:  { "v": 1, "d": [[year, minL, avgL, maxL, minF, avgF, maxF, minT, avgT, maxT]] }
  *
- * null oznacza brak danych. XI i XII są eksportowane do poprzedniego roku
- * hydrologicznego, tak samo jak w aktualnym API. Roczne średnie są ważone
+ * null oznacza brak danych. Rok hydrologiczny źródła jest przeliczany na rok
+ * kalendarzowy (XI i XII: rok źródłowy minus 1). Roczne średnie są ważone
  * liczbą dni w miesiącach źródłowych.
  */
 require("dotenv").config({ quiet: true });
@@ -32,11 +32,12 @@ const normalizeValue = (key, value) => {
   const number = Number(value);
   if (!Number.isFinite(number)) return null;
   if (key === "level" && number === 9999) return null;
+  if (key === "flow" && number === 99999.999) return null;
   if (key === "temperature" && number > 50) return null;
   return number;
 };
 
-const hydrologicalYear = (year, month) => (month === 11 || month === 12 ? year - 1 : year);
+const calendarYear = (year, month) => (month === 11 || month === 12 ? year - 1 : year);
 
 const emptyStatistics = () =>
   Object.fromEntries(valueKeys.map((key) => [key, Object.fromEntries(statisticKeys.map((stat) => [stat, []]))]));
@@ -90,7 +91,7 @@ async function run() {
         continue;
       }
 
-      const year = hydrologicalYear(Number(row.year), month);
+      const year = calendarYear(Number(row.year), month);
       if (!Number.isInteger(year)) continue;
 
       const station = stations.get(stationId) ?? { monthly: new Map(), yearly: new Map() };
@@ -109,14 +110,9 @@ async function run() {
 
         monthly.statistics[key][statistic].push(value);
         yearly.statistics[key][statistic].push(
-          statistic === "avg" ? { value, weight: daysInMonth(Number(row.year), month) } : value
+          statistic === "avg" ? { value, weight: daysInMonth(year, month) } : value
         );
-        // h_month jest kluczem używanym przez aktualne API do walidacji pełnego roku.
-        // NULL nie może liczyć się jako miesiąc (tak samo jak w COUNT(DISTINCT ...)).
-        const hydrologicalMonth = Number(row.h_month);
-        if (Number.isInteger(hydrologicalMonth)) {
-          yearly.months[key][statistic].add(hydrologicalMonth);
-        }
+        yearly.months[key][statistic].add(month);
       }
     }
 

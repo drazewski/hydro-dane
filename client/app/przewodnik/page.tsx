@@ -96,7 +96,7 @@ const GuidePage = () => (
           <section>
             <Title order={3}>3. Dane roczne i miesięczne</Title>
             <Text mt="xs">
-              Widok roczny ułatwia porównanie kolejnych lat hydrologicznych. Widok miesięczny pokazuje zmianę danych w czasie z większą szczegółowością; można też porównać jeden wybrany miesiąc we wszystkich dostępnych latach. Widok miesięczny pozwala wyświetlić wykres w formie kalendarza, który ułatwia dostrzeżenie sezonowości i nietypowych okresów.
+              Widok roczny ułatwia porównanie kolejnych lat kalendarzowych. Widok miesięczny pokazuje zmianę danych w czasie z większą szczegółowością; można też porównać jeden wybrany miesiąc we wszystkich dostępnych latach. Widok miesięczny pozwala wyświetlić wykres w formie kalendarza, który ułatwia dostrzeżenie sezonowości i nietypowych okresów.
             </Text>
             <GuideImage
               desktop={guide3}
